@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Harmonies スコア計算機</title>
+  <meta name="theme-color" content="#1b4332">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Harmonies計算">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+    :root {
+      --bg-parchment: #f7f4ec;
+      --card-bg: #ffffff;
+      --forest-deep: #1b4332;
+      --forest-mid: #2d6a4f;
+      --border-soft: #e6dfd1;
+    }
+
+    body {
+      font-family: 'Inter', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Meiryo', sans-serif;
+      background-color: var(--bg-parchment);
+      color: #1f2937;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Custom select styling for mobile-friendly tap targets */
+    select.score-select {
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%234b5563' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 0.65rem center;
+      background-size: 1rem;
+      padding-right: 2.25rem;
+    }
+
+    .tab-active {
+      background-color: var(--forest-deep);
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(27, 67, 50, 0.25);
+    }
+
+    .badge-dot {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border-radius: 9999px;
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-12">
+  <!-- Header -->
+  <header class="bg-[#1b4332] text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-[#2d6a4f] border border-[#52b788]/40 flex items-center justify-center shadow-inner">
+          <svg class="w-5 h-5 text-[#d8f3dc]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22v-7l-2-2"/><path d="M17 8v.8A6 6 0 0 1 13.8 20H10A6.5 6.5 0 0 1 7 8a5 5 0 0 1 10 0Z"/><path d="m14 14-2 2"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold tracking-tight leading-tight">Harmonies 得点計算</h1>
+          <p class="text-[11px] text-[#b7e4c7] leading-tight">プルダウンで選ぶだけの簡単スコアシート</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="btn-rules" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-[#2d6a4f] hover:bg-[#40916c] text-[#d8f3dc] transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
+          得点ルール
+        </button>
+        <button id="btn-reset-open" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-white/10 hover:bg-white/20 text-white transition">
+          リセット
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 pt-4 space-y-4">
+    <!-- Game Settings Bar -->
+    <section class="bg-white rounded-2xl border border-[#e6dfd1] p-3.5 sm:p-4 shadow-sm">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
+        <!-- Player Count -->
+        <div>
+          <label for="select-player-count" class="block text-xs font-semibold text-gray-500 mb-1">参加人数</label>
+          <select id="select-player-count" class="score-select w-full h-11 rounded-xl border border-gray-300 bg-gray-50 px-3 text-sm font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#2d6a4f]">
+            <option value="1">1人（ソロプレイ）</option>
+            <option value="2" selected>2人</option>
+            <option value="3">3人</option>
+            <option value="4">4人</option>
+          </select>
+        </div>
+
+        <!-- Board Side (A: River / B: Islands) -->
+        <div>
+          <label for="select-board-side" class="block text-xs font-semibold text-gray-500 mb-1">個人ボードの面</label>
+          <select id="select-board-side" class="score-select w-full h-11 rounded-xl border border-gray-300 bg-gray-50 px-3 text-sm font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#2d6a4f]">
+            <option value="A" selected>A面：川（最長の川で得点）</option>
+            <option value="B">B面：島（島の数×5点）</option>
+          </select>
+        </div>
+
+        <!-- Nature's Spirit Toggle -->
+        <div>
+          <label for="select-spirit-mode" class="block text-xs font-semibold text-gray-500 mb-1">自然の精霊カード</label>
+          <select id="select-spirit-mode" class="score-select w-full h-11 rounded-xl border border-gray-300 bg-gray-50 px-3 text-sm font-semibold text-gray-800 focus:outline-none focus:ring-2 focus:ring-[#2d6a4f]">
+            <option value="off" selected>なし（通常ルール）</option>
+            <option value="on">あり（追加点枠を表示）</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- Live Scoreboard Strip -->
+    <section aria-label="現在のスコア" class="bg-white rounded-2xl border border-[#e6dfd1] p-3.5 sm:p-4 shadow-sm">
+      <div class="flex items-center justify-between mb-2.5">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-gray-500">現在の合計スコア</h2>
+        <span id="tiebreaker-note" class="text-[11px] text-gray-500 hidden">同点時は動物キューブ数で判定</span>
+      </div>
+      <div id="scoreboard-cards" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <!-- Rendered dynamically -->
+      </div>
+    </section>
+
+    <!-- Player / Summary Tabs -->
+    <nav class="flex items-center gap-1.5 overflow-x-auto pb-1" aria-label="表示切替">
+      <div id="player-tabs" class="flex items-center gap-1.5 flex-wrap">
+        <!-- Rendered dynamically -->
+      </div>
+    </nav>
+
+    <!-- Active Player Scoring Panel -->
+    <section id="scoring-panel" class="space-y-4">
+      <!-- Rendered dynamically -->
+    </section>
+
+    <!-- Comparison Summary Table Panel -->
+    <section id="summary-panel" class="hidden bg-white rounded-2xl border border-[#e6dfd1] p-4 shadow-sm overflow-x-auto">
+      <!-- Rendered dynamically -->
+    </section>
+  </main>
+
+  <!-- Rules Reference Modal -->
+  <div id="modal-rules" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full max-h-[85vh] overflow-y-auto p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between border-b border-gray-100 pb-3">
+        <h3 class="text-base font-bold text-[#1b4332]">Harmonies 得点計算早見表</h3>
+        <button id="btn-rules-close" type="button" class="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+      <div class="space-y-3 text-sm text-gray-700 leading-relaxed">
+        <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-100">
+          <p class="font-bold text-emerald-900">🌳 木（緑を茶0〜2個の上に積む）</p>
+          <p class="text-xs text-emerald-800 mt-0.5">高さ1：1点 ／ 高さ2：3点 ／ 高さ3：7点（茶のみは0点）</p>
+        </div>
+        <div class="p-3 rounded-xl bg-gray-100 border border-gray-200">
+          <p class="font-bold text-gray-900">⛰️ 山（灰色1〜3個の積み重ね）</p>
+          <p class="text-xs text-gray-700 mt-0.5">他の山に隣接している場合のみ：高さ1→1点 ／ 高さ2→3点 ／ 高さ3→7点。孤立した山は0点。</p>
+        </div>
+        <div class="p-3 rounded-xl bg-amber-50 border border-amber-200">
+          <p class="font-bold text-amber-900">🌾 野原（黄色のつながり）</p>
+          <p class="text-xs text-amber-800 mt-0.5">2マス以上つながった黄色の塊1つにつき5点（大きさに関係なく5点）。1マス単独は0点。</p>
+        </div>
+        <div class="p-3 rounded-xl bg-rose-50 border border-rose-200">
+          <p class="font-bold text-rose-900">🏠 建物（茶/灰/赤の上に赤を積む）</p>
+          <p class="text-xs text-rose-800 mt-0.5">隣接するマスの一番上の色が3種類以上あれば5点（6色中）。条件未満は0点。</p>
+        </div>
+        <div class="p-3 rounded-xl bg-sky-50 border border-sky-200">
+          <p class="font-bold text-sky-900">💧 水（青トークン）</p>
+          <p class="text-xs text-sky-800 mt-0.5"><strong>A面（川）</strong>：最も長い川の最短経路（両端含む）で計算。2マス=2点、3=5点、4=8点、5=11点、6=15点、7マス目以降は+4点ずつ。<br><strong>B面（島）</strong>：青で区切られた島1つにつき5点（分断なしでも最低1島=5点）。</p>
+        </div>
+        <div class="p-3 rounded-xl bg-orange-50 border border-orange-200">
+          <p class="font-bold text-orange-900">🦊 動物カード・タイブレーク</p>
+          <p class="text-xs text-orange-800 mt-0.5">各カードでキューブが置かれていない（取り除かれた）マスのうち、一番上の数値を合計。同点時はボード上の動物キューブ数が多いプレイヤーの勝利。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reset Confirmation Modal -->
+  <div id="modal-reset" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl space-y-4">
+      <h3 class="text-base font-bold text-gray-900">スコアをリセットしますか？</h3>
+      <p class="text-sm text-gray-600">全プレイヤーの入力した地形・動物の値が0に戻ります（参加人数とボード面は維持されます）。</p>
+      <div class="flex justify-end gap-2">
+        <button id="btn-reset-cancel" type="button" class="px-4 py-2 text-sm font-medium rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700">キャンセル</button>
+        <button id="btn-reset-confirm" type="button" class="px-4 py-2 text-sm font-semibold rounded-xl bg-red-600 hover:bg-red-700 text-white">リセットする</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ====== State & Constants ======
+    const STORAGE_KEY = 'harmonies_scorer_state_v1';
+
+    function createEmptyPlayer(index) {
+      return {
+        id: index,
+        name: `プレイヤー${index + 1}`,
+        trees1: 0,
+        trees2: 0,
+        trees3: 0,
+        mountains1: 0,
+        mountains2: 0,
+        mountains3: 0,
+        fields: 0,
+        buildings: 0,
+        riverLength: 0,
+        islands: 1,
+        animals: [0, 0, 0, 0], // 4 initial animal card slots, expandable up to 10
+        spiritScore: 0,
+        animalCubes: 0
+      };
+    }
+
+    let state = {
+      playerCount: 2,
+      boardSide: 'A', // 'A' (River) | 'B' (Islands)
+      spiritMode: 'off', // 'off' | 'on'
+      activeTab: 'player-0', // 'player-0'..'player-3' | 'summary'
+      players: [
+        createEmptyPlayer(0),
+        createEmptyPlayer(1),
+        createEmptyPlayer(2),
+        createEmptyPlayer(3)
+      ]
+    };
+
+    // Load saved state safely
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && Array.isArray(parsed.players) && parsed.players.length === 4) {
+          state = { ...state, ...parsed };
+        }
+      }
+    } catch (e) {
+      // Ignore storage errors
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        // Ignore storage errors
+      }
+    }
+
+    // ====== Scoring Rules ======
+    function calcRiverScore(len) {
+      if (len <= 1) return 0;
+      const table = { 2: 2, 3: 5, 4: 8, 5: 11, 6: 15 };
+      if (len <= 6) return table[len];
+      return 15 + (len - 6) * 4;
+    }
+
+    function calcPlayerBreakdown(player) {
+      const trees = player.trees1 * 1 + player.trees2 * 3 + player.trees3 * 7;
+      const mountains = player.mountains1 * 1 + player.mountains2 * 3 + player.mountains3 * 7;
+      const fields = player.fields * 5;
+      const buildings = player.buildings * 5;
+      const water = state.boardSide === 'A'
+        ? calcRiverScore(player.riverLength)
+        : player.islands * 5;
+      const landscapeTotal = trees + mountains + fields + buildings + water;
+
+      const animalsBase = player.animals.reduce((sum, val) => sum + Number(val || 0), 0);
+      const spirit = state.spiritMode === 'on' ? Number(player.spiritScore || 0) : 0;
+      const animalsTotal = animalsBase + spirit;
+
+      return {
+        trees,
+        mountains,
+        fields,
+        buildings,
+        water,
+        landscapeTotal,
+        animalsBase,
+        spirit,
+        animalsTotal,
+        total: landscapeTotal + animalsTotal,
+        cubes: player.animalCubes
+      };
+    }
+
+    function getRankings() {
+      const activePlayers = state.players.slice(0, state.playerCount).map((p, idx) => ({
+        idx,
+        player: p,
+        scores: calcPlayerBreakdown(p)
+      }));
+
+      // Sort descending by total, then by animalCubes
+      const sorted = [...activePlayers].sort((a, b) => {
+        if (b.scores.total !== a.scores.total) return b.scores.total - a.scores.total;
+        return b.scores.cubes - a.scores.cubes;
+      });
+
+      const ranks = new Map();
+      let currentRank = 1;
+      for (let i = 0; i < sorted.length; i++) {
+        if (i > 0) {
+          const prev = sorted[i - 1].scores;
+          const curr = sorted[i].scores;
+          if (curr.total !== prev.total || curr.cubes !== prev.cubes) {
+            currentRank = i + 1;
+          }
+        }
+        ranks.set(sorted[i].idx, currentRank);
+      }
+
+      // Check if there is a score tie among active players
+      const totals = activePlayers.map(a => a.scores.total);
+      const hasScoreTie = new Set(totals).size < totals.length && totals.some(t => t > 0);
+
+      return { activePlayers, ranks, hasScoreTie };
+    }
+
+    // ====== Helper: Build <option> list ======
+    function buildOptions(min, max, selectedVal, labelFn) {
+      let html = '';
+      for (let i = min; i <= max; i++) {
+        const label = labelFn ? labelFn(i) : `${i}`;
+        const sel = i === Number(selectedVal) ? 'selected' : '';
+        html += `<option value="${i}" ${sel}>${label}</option>`;
+      }
+      return html;
+    }
+
+    // ====== Rendering ======
+    function renderAll() {
+      // Sync top controls
+      document.getElementById('select-player-count').value = String(state.playerCount);
+      document.getElementById('select-board-side').value = state.boardSide;
+      document.getElementById('select-spirit-mode').value = state.spiritMode;
+
+      // Ensure activeTab is valid
+      if (state.activeTab !== 'summary') {
+        const idx = Number(state.activeTab.replace('player-', ''));
+        if (isNaN(idx) || idx >= state.playerCount) {
+          state.activeTab = 'player-0';
+        }
+      }
+
+      renderScoreboard();
+      renderTabs();
+      renderMainContent();
+    }
+
+    function renderScoreboard() {
+      const { activePlayers, ranks, hasScoreTie } = getRankings();
+      const container = document.getElementById('scoreboard-cards');
+      const tieNote = document.getElementById('tiebreaker-note');
+      tieNote.classList.toggle('hidden', !hasScoreTie);
+
+      const allZero = activePlayers.every(a => a.scores.total === 0);
+
+      container.innerHTML = activePlayers.map(({ idx, player, scores }) => {
+        const rank = ranks.get(idx);
+        const isWinner = !allZero && rank === 1;
+        const isSelected = state.activeTab === `player-${idx}`;
+
+        return `
+          <button type="button" data-select-tab="player-${idx}"
+            class="text-left rounded-xl p-3 border transition ${
+              isSelected
+                ? 'border-[#1b4332] bg-[#edf6f0] ring-2 ring-[#1b4332]/20'
+                : 'border-gray-200 bg-gray-50/70 hover:bg-gray-100/70'
+            }">
+            <div class="flex items-center justify-between gap-1 mb-1">
+              <span class="text-xs font-bold text-gray-800 truncate">${escapeHtml(player.name)}</span>
+              ${isWinner ? '<span class="text-xs font-bold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">👑 1位</span>' : `<span class="text-[11px] font-semibold text-gray-400">${allZero ? '-' : `${rank}位`}</span>`}
+            </div>
+            <div class="text-2xl font-extrabold text-[#1b4332] leading-none">${scores.total}<span class="text-xs font-semibold text-gray-500 ml-0.5">点</span></div>
+            <div class="mt-1.5 flex items-center gap-2 text-[11px] text-gray-500">
+              <span>地形 ${scores.landscapeTotal}</span>
+              <span>•</span>
+              <span>動物 ${scores.animalsTotal}</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderTabs() {
+      const container = document.getElementById('player-tabs');
+      let html = '';
+      for (let i = 0; i < state.playerCount; i++) {
+        const p = state.players[i];
+        const isActive = state.activeTab === `player-${i}`;
+        html += `
+          <button type="button" data-select-tab="player-${i}"
+            class="px-3.5 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap ${
+              isActive ? 'tab-active' : 'bg-white text-gray-700 border border-[#e6dfd1] hover:bg-gray-50'
+            }">
+            ${escapeHtml(p.name)}
+          </button>
+        `;
+      }
+
+      const isSummary = state.activeTab === 'summary';
+      html += `
+        <button type="button" data-select-tab="summary"
+          class="px-3.5 py-2 rounded-xl text-sm font-semibold transition whitespace-nowrap flex items-center gap-1.5 ${
+            isSummary ? 'tab-active' : 'bg-white text-gray-700 border border-[#e6dfd1] hover:bg-gray-50'
+          }">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+          全員比較表
+        </button>
+      `;
+      container.innerHTML = html;
+    }
+
+    function renderMainContent() {
+      const scoringPanel = document.getElementById('scoring-panel');
+      const summaryPanel = document.getElementById('summary-panel');
+
+      if (state.activeTab === 'summary') {
+        scoringPanel.classList.add('hidden');
+        summaryPanel.classList.remove('hidden');
+        renderSummaryTable();
+        return;
+      }
+
+      summaryPanel.classList.add('hidden');
+      scoringPanel.classList.remove('hidden');
+
+      const idx = Number(state.activeTab.replace('player-', ''));
+      const p = state.players[idx];
+      const scores = calcPlayerBreakdown(p);
+
+      scoringPanel.innerHTML = `
+        <!-- Player Name & Subtotal -->
+        <div class="bg-white rounded-2xl border border-[#e6dfd1] p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 flex-1 min-w-[200px]">
+            <label for="input-player-name" class="text-xs font-semibold text-gray-500 whitespace-nowrap">プレイヤー名</label>
+            <input id="input-player-name" type="text" maxlength="16" value="${escapeHtml(p.name)}"
+              data-player-idx="${idx}"
+              class="w-full max-w-[220px] h-10 rounded-xl border border-gray-300 px-3 text-sm font-bold text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#2d6a4f]" />
+          </div>
+          <div class="flex items-center gap-4 text-sm">
+            <div class="text-right">
+              <div class="text-[11px] text-gray-500">地形小計</div>
+              <div class="font-bold text-gray-800">${scores.landscapeTotal}点</div>
+            </div>
+            <div class="text-right">
+              <div class="text-[11px] text-gray-500">動物小計</div>
+              <div class="font-bold text-gray-800">${scores.animalsTotal}点</div>
+            </div>
+            <div class="pl-3 border-l border-gray-200 text-right">
+              <div class="text-[11px] font-semibold text-[#1b4332]">合計</div>
+              <div class="text-xl font-extrabold text-[#1b4332]">${scores.total}点</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <!-- Landscapes Card -->
+          <div class="bg-white rounded-2xl border border-[#e6dfd1] p-4 shadow-sm space-y-4">
+            <div class="flex items-center justify-between border-b border-gray-100 pb-2.5">
+              <h3 class="text-base font-bold text-gray-900">地形の得点</h3>
+              <span class="text-sm font-bold text-[#1b4332]">${scores.landscapeTotal}点</span>
+            </div>
+
+            <!-- Trees -->
+            <div class="p-3 rounded-xl bg-emerald-50/60 border border-emerald-100 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <span class="badge-dot bg-[#2d6a4f]"></span>
+                  <span class="text-sm font-bold text-emerald-950">木（緑＋茶）</span>
+                </div>
+                <span class="text-sm font-bold text-emerald-800">${scores.trees}点</span>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <div>
+                  <label class="block text-[11px] font-medium text-emerald-900 mb-1">高さ1 (1点)</label>
+                  <select data-field="trees1" data-player-idx="${idx}" class="player-select score-select w-full h-11 rounded-lg border border-emerald-200 bg-white px-2.5 text-sm font-semibold text-gray-800">
+                    ${buildOptions(0, 19, p.trees1, v => `${v}本`)}
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-medium text-emerald-900 mb-1">高さ2 (3点)</label>
+                  <select data-field="trees2" data-player-idx="${idx}" class="player-select score-select w-full h-11 rounded-lg border border-emerald-200 bg-white px-2.5 text-sm font-semibold text-gray-800">
+                    ${buildOptions(0, 19, p.trees2, v => `${v}本`)}
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-medium text-emerald-900 mb-1">高さ3 (7点)</label>
+                  <select data-field="trees3" data-player-idx="${idx}" class="player-select score-select w-full h-11 rounded-lg border border-emerald-200 bg-white px-2.5 text-sm font-semibold text-gray-800">
+                    ${buildOptions(0, 10, p.trees3, v => `${v}本`)}
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- Mountains -->
+            <div class="p-3 rounded-xl bg-slate-100/80 border border-slate-200 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <span class="badge-dot bg-slate-500"></span>
+                  <span class="text-sm font-bold text-slate-900">山（他の山に隣接のみ）</span>
+                </div>
+                <span class="text-sm font-bold text-slate-700">${scores.mountains}点</span>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <div>
+                  <label class="block text-[11px] font-medium text-slate-700 mb-1">高さ1 (1点)</label>
+                  <select data-field="mountains1" data-player-idx="${idx}" class="player-select score-select w-full h-11 rounded-lg border border-slate-300 bg-white px-2.5 text-sm font-semibold text-gray-800">
+                    ${buildOptions(0, 23, p.mountains1, v => `${v}個`)}
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-medium text-slate-700 mb-1">高さ2 (3点)</label>
+                  <select data-field="mountains2" data-player-idx="${idx}" class="player-select score-select w-full h-11 rounded-lg border border-slate-300 bg-white px-2.5 text-sm font-semibold text-gray-800">
+                    ${buildOptions(0, 11, p.mountains2, v => `${v}個`)}
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-medium text-slate-700 mb-1">高さ3 (7点)</label>
+                  <select data-field="mountains3" data-player-idx="${idx}" class="player-select score-select w-full h-11 rounded-lg border border-slate-300 bg-white px-2.5 text-sm font-semibold text-gray-800">
+                    ${buildOptions(0, 7, p.mountains3, v => `${v}個`)}
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- Fields & Buildings -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="p-3 rounded-xl bg-amber-50/80 border border-amber-200 space-y-2">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center gap-2">
+                    <span class="badge-dot bg-amber-400"></span>
+                    <span class="text-sm font-bold text-amber-950">野原 (5点)</span>
+                  </div>
+                  <span class="text-sm font-bold text-amber-800">${scores.fields}点</span>
+                </div>
+                <label class="block text-[11px] text-amber-900">黄色2マス以上の塊の数</label>
+                <select data-field="fields" data-player-idx="${idx}" class="player-select score-select w-full h-11 rounded-lg border border-amber-300 bg-white px-2.5 text-sm font-semibold text-gray-800">
+                  ${buildOptions(0, 9, p.fields, v => `${v}ヶ所 (${v * 5}点)`)}
+                </select>
+              </div>
+
+              <div class="p-3 rounded-xl bg-rose-50/80 border border-rose-200 space-y-2">
+                <div class="flex items-center justify-between">
+                  <div class="flex items-center gap-2">
+                    <span class="badge-dot bg-rose-500"></span>
+                    <span class="text-sm font-bold text-rose-950">建物 (5点)</span>
+                  </div>
+                  <span class="text-sm font-bold text-rose-800">${scores.buildings}点</span>
+                </div>
+                <label class="block text-[11px] text-rose-900">周囲3色以上の建物の数</label>
+                <select data-field="buildings" data-player-idx="${idx}" class="player-select score-select w-full h-11 rounded-lg border border-rose-300 bg-white px-2.5 text-sm font-semibold text-gray-800">
+                  ${buildOptions(0, 7, p.buildings, v => `${v}軒 (${v * 5}点)`)}
+                </select>
+              </div>
+            </div>
+
+            <!-- Water (Side A vs Side B) -->
+            <div class="p-3 rounded-xl bg-sky-50/80 border border-sky-200 space-y-2">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <span class="badge-dot bg-sky-500"></span>
+                  <span class="text-sm font-bold text-sky-950">
+                    ${state.boardSide === 'A' ? '水：川（A面・最長の川）' : '水：島（B面・島の数）'}
+                  </span>
+                </div>
+                <span class="text-sm font-bold text-sky-800">${scores.water}点</span>
+              </div>
+              ${state.boardSide === 'A' ? `
+                <label class="block text-[11px] text-sky-900">最長の川の長さ（両端含む最短経路の青マス数）</label>
+                <select data-field="riverLength" data-player-idx="${idx}" class="player-select score-select w-full h-11 rounded-lg border border-sky-300 bg-white px-2.5 text-sm font-semibold text-gray-800">
+                  ${buildOptions(0, 23, p.riverLength, v => `${v}マス (${calcRiverScore(v)}点)`)}
+                </select>
+              ` : `
+                <label class="block text-[11px] text-sky-900">青マスで区切られた島の数（各5点）</label>
+                <select data-field="islands" data-player-idx="${idx}" class="player-select score-select w-full h-11 rounded-lg border border-sky-300 bg-white px-2.5 text-sm font-semibold text-gray-800">
+                  ${buildOptions(1, 12, p.islands, v => `${v}島 (${v * 5}点)`)}
+                </select>
+              `}
+            </div>
+          </div>
+
+          <!-- Animals & Spirit Card -->
+          <div class="bg-white rounded-2xl border border-[#e6dfd1] p-4 shadow-sm flex flex-col justify-between space-y-4">
+            <div class="space-y-4">
+              <div class="flex items-center justify-between border-b border-gray-100 pb-2.5">
+                <h3 class="text-base font-bold text-gray-900">動物カード・精霊の得点</h3>
+                <span class="text-sm font-bold text-[#1b4332]">${scores.animalsTotal}点</span>
+              </div>
+
+              <div class="p-3 rounded-xl bg-orange-50/70 border border-orange-200 space-y-3">
+                <div class="flex items-center justify-between">
+                  <span class="text-sm font-bold text-orange-950">🦊 動物カードごとの得点</span>
+                  <span class="text-xs font-semibold text-orange-800">小計 ${scores.animalsBase}点</span>
+                </div>
+                <p class="text-[11px] text-orange-900 leading-snug">
+                  完成・未完成にかかわらず、各動物カードでキューブが外れている一番上の点数をプルダウンで選択してください。
+                </p>
+                <div class="grid grid-cols-2 gap-2.5">
+                  ${p.animals.map((val, aIdx) => `
+                    <div>
+                      <label class="block text-[11px] font-medium text-orange-900 mb-1">動物カード ${aIdx + 1}</label>
+                      <select data-animal-idx="${aIdx}" data-player-idx="${idx}" class="animal-select score-select w-full h-11 rounded-lg border border-orange-300 bg-white px-2.5 text-sm font-semibold text-gray-800">
+                        ${buildOptions(0, 30, val, v => `${v}点`)}
+                      </select>
+                    </div>
+                  `).join('')}
+                </div>
+                ${p.animals.length < 10 ? `
+                  <button type="button" id="btn-add-animal" data-player-idx="${idx}"
+                    class="w-full py-2 rounded-lg border border-dashed border-orange-300 text-xs font-semibold text-orange-800 hover:bg-orange-100/60 transition">
+                    ＋ 動物カード枠を追加（現在 ${p.animals.length}枚）
+                  </button>
+                ` : ''}
+              </div>
+
+              ${state.spiritMode === 'on' ? `
+                <div class="p-3 rounded-xl bg-purple-50/70 border border-purple-200 space-y-2">
+                  <div class="flex items-center justify-between">
+                    <span class="text-sm font-bold text-purple-950">✨ 自然の精霊カード</span>
+                    <span class="text-sm font-bold text-purple-800">${scores.spirit}点</span>
+                  </div>
+                  <label class="block text-[11px] text-purple-900">精霊キューブを配置した場合の追加点</label>
+                  <select data-field="spiritScore" data-player-idx="${idx}" class="player-select score-select w-full h-11 rounded-lg border border-purple-300 bg-white px-2.5 text-sm font-semibold text-gray-800">
+                    ${buildOptions(0, 40, p.spiritScore, v => `${v}点`)}
+                  </select>
+                </div>
+              ` : ''}
+            </div>
+
+            <!-- Tiebreaker: Animal Cubes -->
+            <div class="p-3 rounded-xl bg-stone-100 border border-stone-200 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-sm font-bold text-stone-800">🧊 配置した動物キューブ数</span>
+                <span class="text-[11px] font-medium text-stone-500">同点時の判定用</span>
+              </div>
+              <select data-field="animalCubes" data-player-idx="${idx}" class="player-select score-select w-full h-11 rounded-lg border border-stone-300 bg-white px-2.5 text-sm font-semibold text-gray-800">
+                ${buildOptions(0, 40, p.animalCubes, v => `${v}個`)}
+              </select>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSummaryTable() {
+      const { activePlayers, ranks } = getRankings();
+      const summaryPanel = document.getElementById('summary-panel');
+      const allZero = activePlayers.every(a => a.scores.total === 0);
+
+      const rows = [
+        { label: '🌳 木', key: 'trees' },
+        { label: '⛰️ 山', key: 'mountains' },
+        { label: '🌾 野原', key: 'fields' },
+        { label: '🏠 建物', key: 'buildings' },
+        { label: state.boardSide === 'A' ? '💧 水（川）' : '💧 水（島）', key: 'water' },
+        { label: '地形 小計', key: 'landscapeTotal', bold: true, bg: 'bg-emerald-50/50' },
+        { label: '🦊 動物カード', key: 'animalsBase' },
+      ];
+
+      if (state.spiritMode === 'on') {
+        rows.push({ label: '✨ 自然の精霊', key: 'spirit' });
+      }
+
+      rows.push({ label: '動物 小計', key: 'animalsTotal', bold: true, bg: 'bg-orange-50/50' });
+      rows.push({ label: '合計スコア', key: 'total', total: true });
+      rows.push({ label: '🧊 動物キューブ', key: 'cubes', suffix: '個' });
+
+      summaryPanel.innerHTML = `
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-base font-bold text-gray-900">全員スコア比較表</h3>
+          <span class="text-xs text-gray-500">${state.boardSide === 'A' ? 'A面：川' : 'B面：島'}</span>
+        </div>
+        <table class="w-full text-sm border-collapse min-w-[420px]">
+          <thead>
+            <tr class="border-b-2 border-[#e6dfd1] text-left">
+              <th class="py-2.5 px-3 font-semibold text-gray-500">項目</th>
+              ${activePlayers.map(({ idx, player }) => {
+                const rank = ranks.get(idx);
+                const crown = !allZero && rank === 1 ? '👑 ' : '';
+                return `<th class="py-2.5 px-3 text-right font-bold text-gray-900">${crown}${escapeHtml(player.name)}</th>`;
+              }).join('')}
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-100">
+            ${rows.map(r => `
+              <tr class="${r.total ? 'bg-[#edf6f0] border-t-2 border-[#1b4332]/30' : (r.bg || '')}">
+                <td class="py-2.5 px-3 ${r.total || r.bold ? 'font-bold text-gray-900' : 'text-gray-700'}">${r.label}</td>
+                ${activePlayers.map(({ scores }) => `
+                  <td class="py-2.5 px-3 text-right ${r.total ? 'text-lg font-extrabold text-[#1b4332]' : (r.bold ? 'font-bold text-gray-900' : 'text-gray-700')}">
+                    ${scores[r.key]}${r.suffix || '点'}
+                  </td>
+                `).join('')}
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // ====== Event Delegation & Listeners ======
+    document.getElementById('select-player-count').addEventListener('change', (e) => {
+      state.playerCount = Number(e.target.value);
+      saveState();
+      renderAll();
+    });
+
+    document.getElementById('select-board-side').addEventListener('change', (e) => {
+      state.boardSide = e.target.value;
+      saveState();
+      renderAll();
+    });
+
+    document.getElementById('select-spirit-mode').addEventListener('change', (e) => {
+      state.spiritMode = e.target.value;
+      saveState();
+      renderAll();
+    });
+
+    // Tab switching (from scoreboard cards or tab bar)
+    document.addEventListener('click', (e) => {
+      const tabBtn = e.target.closest('[data-select-tab]');
+      if (tabBtn) {
+        state.activeTab = tabBtn.getAttribute('data-select-tab');
+        saveState();
+        renderAll();
+        return;
+      }
+
+      if (e.target.id === 'btn-add-animal') {
+        const idx = Number(e.target.getAttribute('data-player-idx'));
+        if (state.players[idx].animals.length < 10) {
+          state.players[idx].animals.push(0);
+          saveState();
+          renderAll();
+        }
+      }
+    });
+
+    // Dropdown & Name Input changes
+    document.addEventListener('change', (e) => {
+      const target = e.target;
+      if (target.classList.contains('player-select')) {
+        const idx = Number(target.getAttribute('data-player-idx'));
+        const field = target.getAttribute('data-field');
+        state.players[idx][field] = Number(target.value);
+        saveState();
+        renderAll();
+      } else if (target.classList.contains('animal-select')) {
+        const idx = Number(target.getAttribute('data-player-idx'));
+        const aIdx = Number(target.getAttribute('data-animal-idx'));
+        state.players[idx].animals[aIdx] = Number(target.value);
+        saveState();
+        renderAll();
+      }
+    });
+
+    document.addEventListener('input', (e) => {
+      if (e.target.id === 'input-player-name') {
+        const idx = Number(e.target.getAttribute('data-player-idx'));
+        state.players[idx].name = e.target.value || `プレイヤー${idx + 1}`;
+        saveState();
+        renderScoreboard();
+        renderTabs();
+      }
+    });
+
+    // Modals (Rules & Reset)
+    const modalRules = document.getElementById('modal-rules');
+    const modalReset = document.getElementById('modal-reset');
+
+    document.getElementById('btn-rules').addEventListener('click', () => {
+      modalRules.classList.remove('hidden');
+      modalRules.classList.add('flex');
+    });
+    document.getElementById('btn-rules-close').addEventListener('click', () => {
+      modalRules.classList.add('hidden');
+      modalRules.classList.remove('flex');
+    });
+    modalRules.addEventListener('click', (e) => {
+      if (e.target === modalRules) {
+        modalRules.classList.add('hidden');
+        modalRules.classList.remove('flex');
+      }
+    });
+
+    document.getElementById('btn-reset-open').addEventListener('click', () => {
+      modalReset.classList.remove('hidden');
+      modalReset.classList.add('flex');
+    });
+    document.getElementById('btn-reset-cancel').addEventListener('click', () => {
+      modalReset.classList.add('hidden');
+      modalReset.classList.remove('flex');
+    });
+    document.getElementById('btn-reset-confirm').addEventListener('click', () => {
+      state.players = [
+        createEmptyPlayer(0),
+        createEmptyPlayer(1),
+        createEmptyPlayer(2),
+        createEmptyPlayer(3)
+      ];
+      saveState();
+      modalReset.classList.add('hidden');
+      modalReset.classList.remove('flex');
+      renderAll();
+    });
+
+    // Initial render
+    renderAll();
+  </script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
